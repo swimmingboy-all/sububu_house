@@ -3,695 +3,296 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>송파 헬리오시티 실거래가 & 호가 대시보드</title>
+  <title>부동산 실거래 대시보드</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
   <script>
-    tailwind.config = {
-      theme: { extend: { colors: { brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a' }, accent: { red: '#f43f5e', emerald: '#10b981', amber: '#f59e0b' } } } }
-    }
+    tailwind.config = { theme: { extend: {
+      fontFamily: { sans: ['Pretendard', 'system-ui', 'sans-serif'] },
+      colors: { brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a' } }
+    } } };
   </script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
-    body { font-family: 'Pretendard', sans-serif; background-color: #f8fafc; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    :root {
+      --series-1: #257de0;   /* 매매 · 토지 */
+      --series-2: #f47230;   /* 전세 · 단독/다가구 */
+      --grid: #eef2f6;
+      --text-secondary: #64748b;
+    }
+    body { background: #f8fafc; }
+    .chip { padding: .45rem .8rem; border-radius: .75rem; font-size: .75rem; font-weight: 700; background: #f1f5f9; color: #475569; white-space: nowrap; transition: background .15s; }
+    .chip:hover { background: #e2e8f0; }
+    .chip[aria-pressed="true"] { background: #0f172a; color: #fff; }
+    .seg { padding: .4rem .85rem; border-radius: .6rem; font-size: .75rem; font-weight: 700; color: #475569; }
+    .seg[aria-pressed="true"] { background: #fff; color: #1d4ed8; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+    .kpi-label { font-size: .72rem; font-weight: 600; color: #64748b; }
+    .kpi-value { font-size: 1.45rem; font-weight: 800; color: #0f172a; letter-spacing: -.01em; }
+    .kpi-sub { font-size: .72rem; color: #64748b; }
+    .tbl th { position: sticky; top: 0; background: #f8fafc; font-weight: 600; color: #64748b; font-size: .72rem; padding: .6rem .75rem; text-align: left; white-space: nowrap; border-bottom: 1px solid #e2e8f0; }
+    .tbl th.text-right { text-align: right; }
+    .tbl td { padding: .55rem .75rem; font-size: .78rem; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+    .tbl tr.cancelled td { color: #94a3b8; text-decoration: line-through; }
+    .tbl tr.cancelled td.keep { text-decoration: none; }
+    .tbl tr.mine td { background: #fffbeb; }
+    .badge { display: inline-block; padding: .05rem .4rem; border-radius: .35rem; font-size: .66rem; font-weight: 700; text-decoration: none; }
+    .field { width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .6rem; font-size: .8rem; background: #fff; }
+    .field:focus { outline: 2px solid #3b82f6; outline-offset: -1px; }
+    .lbl { display: block; font-size: .72rem; font-weight: 600; color: #475569; margin-bottom: .25rem; }
+    .scroll-x { overflow-x: auto; scrollbar-width: thin; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
-  <div id="toast" class="fixed top-5 right-5 z-50 transform transition-all duration-300 translate-y-[-100px] opacity-0 pointer-events-none bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3">
-    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
-    <span id="toastMsg" class="text-sm font-medium">알림 메시지</span>
-  </div>
-
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/95">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-700 via-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-md">
-          <i class="fa-solid fa-city text-xl"></i>
-        </div>
+  <!-- ===== 헤더 ===== -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center"><i class="fa-solid fa-chart-line"></i></div>
         <div>
-          <!-- 아파트 단지 전환 탭 -->
-          <div class="flex items-center gap-1.5 mb-1.5">
-            <button onclick="changeApt('helio')" id="tabApt_helio" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold bg-slate-800 text-white shadow-sm transition-all">송파 헬리오시티</button>
-            <button onclick="changeApt('kolon')" id="tabApt_kolon" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-100 text-slate-500 hover:bg-slate-200 transition-all">이촌동 코오롱</button>
-          </div>
-          <div class="flex items-center gap-2">
-            <h1 id="uiAptTitle" class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">송파 헬리오시티</h1>
-            <span id="uiAptBadge" class="bg-brand-50 text-brand-600 text-xs px-2.5 py-0.5 rounded-full font-bold border border-brand-200">송파구 가락동</span>
-            <div id="liveCrawlStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-              <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-              <span>국토교통부 API 연동 중...</span>
-            </div>
-          </div>
-          <p id="uiAptDesc" class="text-xs text-slate-500 font-medium mt-0.5">총 9,510세대 · 84개동 · 2018년 12월 준공 · 8호선 송파역</p>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">부동산 실거래 대시보드</h1>
+          <p id="syncInfo" class="text-[11px] text-slate-500">수집 정보 불러오는 중…</p>
         </div>
       </div>
-
-      <div class="flex items-center gap-2 self-end md:self-center">
-        <button id="btnLiveCrawl" onclick="loadMolitData()" class="flex items-center gap-1.5 px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md transition-all">
-          <i class="fa-solid fa-arrows-rotate"></i>
-          <span>국토부 실거래 최신 동기화</span>
-        </button>
-        <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-semibold">
-          <button id="quickTabAll" onclick="switchMainType('ALL')" class="px-3 py-1.5 rounded-lg transition-all text-slate-600 font-bold">전체</button>
-          <button id="quickTabTrade" onclick="switchMainType('매매')" class="px-3.5 py-1.5 rounded-lg transition-all shadow-sm bg-white text-brand-700 font-bold">매매</button>
-          <button id="quickTabJeonse" onclick="switchMainType('전세')" class="px-3.5 py-1.5 rounded-lg transition-all text-slate-600 font-bold">전세</button>
-          <button id="quickTabRent" onclick="switchMainType('월세')" class="px-3.5 py-1.5 rounded-lg transition-all text-slate-600 font-bold">월세</button>
-        </div>
-      </div>
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl" role="tablist">
+        <a href="#apt" data-tab="apt" class="seg" role="tab"><i class="fa-solid fa-building mr-1"></i>아파트</a>
+        <a href="#guro" data-tab="guro" class="seg" role="tab"><i class="fa-solid fa-house mr-1"></i>구로 토지·주택</a>
+      </nav>
+      <button id="btnAssets" class="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">
+        <i class="fa-solid fa-star"></i> 내 자산 <span id="assetCount" class="bg-amber-200 rounded-full px-1.5">0</span>
+      </button>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full flex-1 space-y-5">
 
-    <div class="bg-indigo-50/90 border border-indigo-200 rounded-2xl p-4 text-xs flex flex-col md:flex-row md:items-center justify-between gap-3 text-indigo-950">
-      <div class="flex items-start sm:items-center gap-2.5">
-        <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 font-bold text-sm">
-          <i class="fa-solid fa-satellite-dish"></i>
-        </span>
-        <div>
-          <div class="font-bold flex items-center gap-2">
-            <span>국토교통부 정식 실거래가 연동 모드</span>
-            <span id="apiSecretBadge" class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-bold">OTTER_API_KEY 연동</span>
+    <!-- ===================== 아파트 ===================== -->
+    <section id="view-apt" hidden class="space-y-5">
+      <div class="card p-4 flex flex-col md:flex-row md:items-center gap-3 justify-between">
+        <div class="flex flex-wrap items-center gap-2" id="aptComplexChips"></div>
+        <div class="flex items-center gap-3 text-xs text-slate-500">
+          <span id="aptDesc"></span>
+          <a id="aptNaver" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+            <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>네이버부동산 매물
+          </a>
+        </div>
+      </div>
+
+      <div id="aptAssets" class="grid gap-3 md:grid-cols-2"></div>
+
+      <div class="card p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="scroll-x flex items-center gap-1.5 pb-1" id="aptAreaChips"></div>
+          <div class="inline-flex p-1 bg-slate-100 rounded-xl self-start shrink-0" id="aptDealSeg">
+            <button class="seg" data-deal="매매">매매</button>
+            <button class="seg" data-deal="전세">전세</button>
+            <button class="seg" data-deal="월세">월세</button>
           </div>
-          <p class="text-[11px] text-indigo-900/80 mt-0.5">
-            등록하신 OTTER_API_KEY를 통해 실거래가를 실시간 수집하며, 네이버 호가는 정책상 실거래 기반의 통계적 추정치로 제공됩니다.
-          </p>
         </div>
+        <p class="text-[11px] text-slate-400">평형은 전용면적(㎡, 소수점 버림) 기준입니다. 괄호 안은 전용면적을 평으로 환산한 값입니다.</p>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <a id="uiNaverLink" href="https://new.land.naver.com/complexes/111515" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition-colors flex items-center gap-1.5">
-          <i class="fa-solid fa-arrow-up-right-from-square"></i> 네이버부동산 실매물 보기
-        </a>
-      </div>
-    </div>
 
-    <!-- KPI 카드 그리드 -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <!-- 매매 실거래 -->
-      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative group">
-        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-          <span id="kpiCard1Title">84㎡ 최근 실거래</span>
-          <span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md font-bold text-[11px]">실시간 수집</span>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="aptKpis"></div>
+
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 id="aptChartTitle" class="font-bold text-slate-900 text-sm sm:text-base">월별 실거래 중앙값</h2>
+            <p id="aptChartNote" class="text-[11px] text-slate-500"></p>
+          </div>
+          <div class="inline-flex p-1 bg-slate-100 rounded-xl self-start" id="aptRangeSeg">
+            <button class="seg" data-range="1">1년</button><button class="seg" data-range="3">3년</button>
+            <button class="seg" data-range="5">5년</button><button class="seg" data-range="10">10년</button>
+          </div>
         </div>
-        <span class="text-2xl sm:text-3xl font-extrabold text-slate-900" id="heroRecentPrice">수집 중...</span>
-        <div class="mt-2 text-xs flex items-center justify-between text-slate-500 border-t border-slate-100 pt-2.5">
-          <span id="heroRecentDiff">국토교통부 확정 거래</span>
-        </div>
+        <div class="relative h-64 sm:h-72"><canvas id="aptChart" aria-label="월별 실거래 중앙값 차트"></canvas></div>
       </div>
-      <!-- 매매 호가 -->
-      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative group">
-        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-          <span id="kpiCard2Title">84㎡ 추정 호가 범위</span>
-          <span class="bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md font-bold text-[11px]" id="heroListingCount">통계 기반</span>
+
+      <div class="card overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+          <h2 class="font-bold text-sm text-slate-900">실거래 내역 <span id="aptTableCount" class="text-brand-700"></span></h2>
+          <button id="aptCsv" class="text-xs font-semibold text-slate-600 hover:text-brand-700"><i class="fa-solid fa-file-csv mr-1"></i>CSV 저장</button>
         </div>
-        <div class="flex items-baseline gap-1.5" id="heroAskPriceRange">
-          <span class="text-lg font-bold text-emerald-600" id="heroMinAskPrice">-</span>
-          <span class="text-slate-400 font-light">~</span>
-          <span class="text-xl sm:text-2xl font-black text-brand-600" id="heroMaxAskPrice">-</span>
+        <div class="scroll-x max-h-[560px] overflow-y-auto">
+          <table class="tbl w-full"><thead><tr>
+            <th>계약일</th><th>전용면적</th><th>유형</th><th class="text-right">금액</th><th>층</th><th>동</th><th>비고</th>
+          </tr></thead><tbody id="aptTbody"></tbody></table>
         </div>
-        <div class="mt-2 text-xs flex items-center justify-between text-slate-500 border-t border-slate-100 pt-2.5">
-          <span id="heroGapComment">최저 호가: <strong class="text-emerald-600 font-bold">-</strong></span>
-          <span class="text-slate-500 font-semibold" id="heroSubInfo">-</span>
-        </div>
-      </div>
-      <!-- 전세 실거래 -->
-      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative group">
-        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-          <span id="heroJeonseTitle">84㎡ 전세 시세 & 전세가율</span>
-          <span id="heroJeonseCountBadge" class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md font-bold text-[11px]">전세 집계</span>
-        </div>
-        <span class="text-xl sm:text-2xl font-extrabold text-slate-900" id="heroJeonsePrice">수집 중...</span>
-        <div class="mt-2 text-xs flex items-center justify-between text-slate-500 border-t border-slate-100 pt-2.5">
-          <span id="heroJeonseRange">호가: <strong>-</strong></span>
-          <span class="text-emerald-600 font-semibold" id="heroJeonseRate">전세가율 -%</span>
-        </div>
-      </div>
-      <!-- 월세 실거래 -->
-      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative group">
-        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold mb-2">
-          <span id="heroRentTitle">84㎡ 월세 시세</span>
-          <span id="heroRentCountBadge" class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md font-bold text-[11px]">월세 집계</span>
-        </div>
-        <span class="text-xl sm:text-2xl font-extrabold text-slate-900" id="heroRentPrice">수집 중...</span>
-        <div class="mt-2 text-xs flex items-center justify-between text-slate-500 border-t border-slate-100 pt-2.5">
-          <span>전월세전환율: <strong class="text-amber-600 font-bold">연 4.9%</strong></span>
-        </div>
+        <div class="p-3 text-center" id="aptMoreWrap"><button id="aptMore" class="text-xs font-semibold text-brand-700">더 보기</button></div>
       </div>
     </section>
 
-    <!-- 평형 필터 -->
-    <section class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-bold no-scrollbar" id="pyeongFilterContainer">
-          <span class="text-slate-400 font-semibold pl-1 pr-2">평형:</span>
-          <button onclick="selectPyeong('ALL')" class="pyeong-btn active px-3.5 py-2 rounded-xl bg-slate-900 text-white" data-pyeong="ALL">전체 평형</button>
-          <button onclick="selectPyeong('39')" class="pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600" data-pyeong="39">39㎡</button>
-          <button onclick="selectPyeong('49')" class="pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600" data-pyeong="49">49㎡</button>
-          <button onclick="selectPyeong('59')" class="pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600" data-pyeong="59">59㎡</button>
-          <button onclick="selectPyeong('84')" class="pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600" data-pyeong="84">84㎡</button>
-          <button onclick="selectPyeong('99')" class="pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600" data-pyeong="99">99㎡</button>
-          <button onclick="selectPyeong('110')" class="pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600" data-pyeong="110">110㎡</button>
-          <button onclick="selectPyeong('130')" class="pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600" data-pyeong="130">130㎡</button>
-        </div>
-      </div>
-    </section>
+    <!-- ===================== 구로 ===================== -->
+    <section id="view-guro" hidden class="space-y-5">
+      <div id="guroAssets" class="grid gap-3 md:grid-cols-2"></div>
 
-    <!-- 실거래가 추이 차트 섹션 -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center">
-            <i class="fa-solid fa-chart-area text-sm"></i>
+      <div class="card p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5" id="guroTypeChips">
+            <button class="chip" data-type="all">전체</button>
+            <button class="chip" data-type="토지">토지</button>
+            <button class="chip" data-type="단독">단독주택</button>
+            <button class="chip" data-type="다가구">다가구주택</button>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span id="guroFilterSummary" class="text-slate-500"></span>
+            <button id="guroReset" class="font-semibold text-slate-500 hover:text-brand-700"><i class="fa-solid fa-rotate-left mr-1"></i>초기화</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+          <div class="col-span-2">
+            <span class="lbl">계약 기간</span>
+            <div class="flex gap-1 mb-1.5" id="guroPeriod">
+              <button class="chip !py-1" data-years="1">1년</button><button class="chip !py-1" data-years="3">3년</button>
+              <button class="chip !py-1" data-years="5">5년</button><button class="chip !py-1" data-years="10">10년</button>
+              <button class="chip !py-1" data-years="0">전체</button>
+            </div>
+            <div class="flex items-center gap-1"><input type="date" id="guroFrom" class="field"><span class="text-slate-400">~</span><input type="date" id="guroTo" class="field"></div>
           </div>
           <div>
-            <h2 class="text-base font-bold text-slate-900">최근 6개월 가격 흐름 <span id="chartTitlePyeong" class="text-slate-500 text-sm ml-1 font-semibold">(84㎡ 기준)</span></h2>
-            <p id="chartSubDesc" class="text-xs text-slate-400 mt-0.5">매매와 전세의 갭(Gap) 및 월별 실거래 추이</p>
+            <label class="lbl" for="guroDong">법정동</label>
+            <select id="guroDong" class="field"></select>
+          </div>
+          <div>
+            <span class="lbl">대지·거래면적 (평)</span>
+            <div class="flex items-center gap-1"><input id="guroMinP" type="number" min="0" placeholder="최소" class="field"><span class="text-slate-400">~</span><input id="guroMaxP" type="number" min="0" placeholder="최대" class="field"></div>
+          </div>
+          <div>
+            <label class="lbl" for="guroUse">용도지역</label>
+            <select id="guroUse" class="field"></select>
+          </div>
+          <div>
+            <label class="lbl" for="guroKeyword">지번 검색</label>
+            <input id="guroKeyword" class="field" placeholder="예: 1**, 6**">
           </div>
         </div>
-
-        <!-- 차트 보기 모드 전환 탭 (매매·전세 vs 월세 보증금 대비) -->
-        <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-semibold self-start sm:self-auto">
-          <button id="chartModeTradeJeonse" onclick="switchChartMode('trade_jeonse')" class="px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-sm font-bold transition-all">
-            매매 & 전세 갭
-          </button>
-          <button id="chartModeRent" onclick="switchChartMode('rent_deposit')" class="px-3 py-1.5 rounded-lg text-slate-600 font-bold transition-all flex items-center gap-1.5">
-            <i class="fa-solid fa-receipt text-amber-500"></i>
-            월세 보증금 대비 분석
-          </button>
+        <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+          <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="guroExShare" checked> 지분 거래 제외</label>
+          <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="guroShowCancel"> 해제(취소)된 거래도 표에 표시</label>
         </div>
       </div>
 
-      <div class="w-full h-64 sm:h-72">
-        <canvas id="trendChart"></canvas>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="guroKpis"></div>
+
+      <div class="grid lg:grid-cols-12 gap-5">
+        <div class="card p-4 sm:p-5 lg:col-span-7">
+          <h2 class="font-bold text-slate-900 text-sm sm:text-base">분기별 평당 단가 중앙값</h2>
+          <p class="text-[11px] text-slate-500 mb-3">대지(토지는 거래면적) 1평당 거래금액의 중앙값 · 단위 만원/평 · 해제·지분 거래 제외</p>
+          <div class="relative h-56"><canvas id="guroPriceChart" aria-label="분기별 평당 단가 중앙값"></canvas></div>
+          <h3 class="font-bold text-slate-900 text-sm mt-5">분기별 거래 건수</h3>
+          <div class="relative h-32 mt-2"><canvas id="guroCountChart" aria-label="분기별 거래 건수"></canvas></div>
+          <p id="guroChartNote" class="text-[11px] text-slate-400 mt-2"></p>
+        </div>
+        <div class="card p-4 sm:p-5 lg:col-span-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="guroGroupTitle" class="font-bold text-slate-900 text-sm sm:text-base">법정동별 평당 단가 중앙값</h2>
+            <select id="guroGroupBy" class="field !w-auto !py-1 text-xs"><option value="dong">법정동별</option><option value="landUse">용도지역별</option></select>
+          </div>
+          <p class="text-[11px] text-slate-500 mb-3">현재 필터 기준 · 단위 만원/평 · 괄호 안은 거래 건수</p>
+          <div class="relative h-[340px]"><canvas id="guroGroupChart" aria-label="그룹별 평당 단가 중앙값"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-sm text-slate-900">실거래 내역 <span id="guroTableCount" class="text-brand-700"></span></h2>
+            <p class="text-[11px] text-slate-500">국토부는 지번 일부를 가려 공개합니다(예: 1**). '추정' 지번은 건축물대장 면적·연면적·건축년도 대조로 찾은 후보이며 확정이 아닙니다.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <select id="guroSort" class="field !w-auto !py-1 text-xs">
+              <option value="date">최신 계약순</option><option value="unit_desc">평당 단가 높은순</option>
+              <option value="unit_asc">평당 단가 낮은순</option><option value="price_desc">거래금액 높은순</option>
+              <option value="area_desc">면적 넓은순</option>
+            </select>
+            <button id="guroCsv" class="text-xs font-semibold text-slate-600 hover:text-brand-700"><i class="fa-solid fa-file-csv mr-1"></i>CSV 저장</button>
+          </div>
+        </div>
+        <div class="scroll-x max-h-[600px] overflow-y-auto">
+          <table class="tbl w-full"><thead><tr>
+            <th>유형</th><th>계약일</th><th>소재지</th><th>지목·용도지역</th><th class="text-right">대지·거래면적</th><th class="text-right">연면적·건축</th>
+            <th class="text-right">거래금액</th><th class="text-right">평당 단가</th><th>비고</th><th>지도</th>
+          </tr></thead><tbody id="guroTbody"></tbody></table>
+        </div>
+        <div class="p-3 text-center" id="guroMoreWrap"><button id="guroMore" class="text-xs font-semibold text-brand-700">더 보기</button></div>
       </div>
     </section>
 
-    <!-- 탭 데이터 -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="border-b border-slate-200 px-4 sm:px-6 pt-4 flex flex-col sm:flex-row justify-between gap-3">
-        <div class="flex items-center gap-6">
-          <button id="viewTabTrades" onclick="switchDataView('trades')" class="pb-3 border-b-2 border-brand-600 text-brand-700 font-extrabold text-sm flex items-center gap-2">
-            <i class="fa-solid fa-handshake"></i> 실거래 체결 내역 (<span id="tradesCountBadge">0</span>)
-          </button>
-          <button id="viewTabListings" onclick="switchDataView('listings')" class="pb-3 border-b-2 border-transparent text-slate-500 font-semibold text-sm flex items-center gap-2">
-            <i class="fa-solid fa-tags"></i> 추정 호가 밴드 (<span id="listingsCountBadge">0</span>)
-          </button>
-        </div>
-      </div>
-
-      <!-- 실거래 탭 -->
-      <div id="tradesTableContainer" class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr class="bg-slate-50/80 text-slate-500 border-b border-slate-200">
-              <th class="py-3 px-4">계약일</th><th class="py-3 px-4">평형</th><th class="py-3 px-4">유형</th><th class="py-3 px-4 text-right">금액</th><th class="py-3 px-4">동/층</th>
-            </tr>
-          </thead>
-          <tbody id="tradesTableBody" class="divide-y divide-slate-100"></tbody>
-        </table>
-      </div>
-
-      <!-- 호가 매물 탭 -->
-      <div id="listingsTableContainer" class="hidden overflow-x-auto">
-        <div class="bg-amber-50 px-4 py-2 border-b border-amber-200 text-amber-700 text-xs font-bold flex items-center justify-between">
-          <span><i class="fa-solid fa-triangle-exclamation mr-1"></i> 네이버 매물 자동차단 정책으로 인해, 아래 목록은 <b>실거래가 기반의 통계적 추정 매물</b>입니다.</span>
-          <a id="uiNaverLinkList" href="https://new.land.naver.com/complexes/111515" target="_blank" class="underline">실제 매물 확인하기</a>
-        </div>
-        <table class="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr class="bg-slate-50/80 text-slate-500 border-b border-slate-200">
-              <th class="py-3 px-4">구분</th><th class="py-3 px-4">평형</th><th class="py-3 px-4">유형</th><th class="py-3 px-4 text-right">추정 호가</th><th class="py-3 px-4">예상 위치</th>
-            </tr>
-          </thead>
-          <tbody id="listingsTableBody" class="divide-y divide-slate-100"></tbody>
-        </table>
-      </div>
-    </section>
+    <div id="loadError" hidden class="card p-6 text-center text-sm text-slate-600"></div>
   </main>
 
-  <script>
-    const HELIO_DATA = { pyeongSummary: {}, trades: [], listings: [] };
-    
-    const APT_META = {
-      'helio': {
-        title: '송파 헬리오시티',
-        badge: '송파구 가락동',
-        desc: '총 9,510세대 · 84개동 · 2018년 12월 준공 · 8호선 송파역',
-        file: 'helio_data.json',
-        naverCode: '111515'
-      },
-      'kolon': {
-        title: '이촌동 코오롱',
-        badge: '용산구 이촌동',
-        desc: '총 834세대 · 10개동 · 1999년 11월 준공 · 4호선/경의중앙선 이촌역',
-        file: 'kolon_data.json',
-        naverCode: '1361'
-      }
-    };
-    
-    let currentAptId = 'helio';
-    let currentPyeong = 'ALL';
-    let currentMainType = '매매';
-    let currentDataView = 'trades';
-    let currentChartMode = 'trade_jeonse'; // 'trade_jeonse' | 'rent_deposit'
-    let isLoading = false;
-    let trendChartInstance = null;
+  <footer class="border-t border-slate-200 bg-white text-[11px] text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row justify-between gap-2">
+      <span>출처: 국토교통부 실거래가 공개시스템 Open API (공공데이터포털) · 건축물대장(건축HUB)</span>
+      <span>매일 1회 자동 수집 · 1평 = 3.305785㎡ · 시각은 한국시간(KST)</span>
+    </div>
+  </footer>
 
-    function formatMoneyKorean(manwon) {
-      if (!manwon || manwon === 0) return '0원';
-      const eok = Math.floor(manwon / 10000);
-      const rest = manwon % 10000;
-      return eok > 0 && rest > 0 ? `${eok}억 ${rest.toLocaleString()}만` : (eok > 0 ? `${eok}억` : `${rest.toLocaleString()}만`);
-    }
+  <!-- ===== 내 자산 창 ===== -->
+  <div id="assetModal" hidden class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold"><i class="fa-solid fa-star text-amber-500 mr-1.5"></i>내 자산</h3>
+        <button data-close class="p-1 text-slate-400 hover:text-slate-700" aria-label="닫기"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="p-5 space-y-5 overflow-y-auto">
+        <p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <i class="fa-solid fa-lock mr-1 text-slate-400"></i>입력한 정보는 <b>이 브라우저에만</b> 저장되며 서버나 저장소로 전송되지 않습니다.
+          다른 기기에서도 보려면 아래 '백업 코드'를 복사해 그 기기에서 불러오세요.
+        </p>
+        <div id="assetList" class="space-y-2"></div>
 
-    function changeApt(aptId) {
-      if (isLoading || currentAptId === aptId) return;
-      currentAptId = aptId;
-      currentPyeong = 'ALL';
-      
-      document.querySelectorAll('[id^="tabApt_"]').forEach(el => {
-        el.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-100 text-slate-500 hover:bg-slate-200 transition-all';
-      });
-      document.getElementById(`tabApt_${aptId}`).className = 'px-2.5 py-1 rounded-md text-[11px] font-extrabold bg-slate-800 text-white shadow-sm transition-all';
-      
-      const meta = APT_META[aptId];
-      document.getElementById('uiAptTitle').innerText = meta.title;
-      document.getElementById('uiAptBadge').innerText = meta.badge;
-      document.getElementById('uiAptDesc').innerText = meta.desc;
-      document.getElementById('uiNaverLink').href = `https://new.land.naver.com/complexes/${meta.naverCode}`;
-      
-      const linkList = document.getElementById('uiNaverLinkList');
-      if(linkList) linkList.href = `https://new.land.naver.com/complexes/${meta.naverCode}`;
-      
-      document.title = `${meta.title} 실거래가 & 호가 대시보드`;
+        <form id="assetForm" class="border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-sm" id="assetFormTitle">자산 추가</h4>
+            <div class="inline-flex p-1 bg-slate-100 rounded-xl" id="assetKindSeg">
+              <button type="button" class="seg" data-kind="apt">아파트</button>
+              <button type="button" class="seg" data-kind="guro">구로 토지·주택</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2"><label class="lbl" for="afLabel">이름 (선택)</label><input id="afLabel" class="field" placeholder="예: 우리집"></div>
 
-      loadMolitData();
-    }
+            <div data-kind-only="apt"><label class="lbl" for="afTarget">단지</label><select id="afTarget" class="field"></select></div>
+            <div data-kind-only="apt"><label class="lbl" for="afKey">전용면적(평형)</label><select id="afKey" class="field"></select></div>
+            <div data-kind-only="apt"><label class="lbl" for="afFloor">층 (선택)</label><input id="afFloor" type="number" class="field"></div>
 
-    async function loadMolitData() {
-      if (isLoading) return;
-      isLoading = true;
-      document.getElementById('liveCrawlStatusBadge').innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span><span> 연동 중...</span>';
-      
-      try {
-        const fileToLoad = APT_META[currentAptId].file;
-        const response = await fetch(`./data/${fileToLoad}?t=` + Date.now());
-        if (!response.ok) throw new Error('JSON 파일 없음');
-        const data = await response.json();
-        
-        if (data.trades && data.trades.length > 0) {
-          HELIO_DATA.trades = data.trades;
-          HELIO_DATA.pyeongSummary = data.pyeongSummary;
-          
-          generateEstimatedListings(); 
-          
-          document.getElementById('liveCrawlStatusBadge').innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span> 연동 완료</span>';
-        }
-      } catch (err) {
-        console.warn('데이터 로드 실패:', err);
-        document.getElementById('liveCrawlStatusBadge').innerHTML = '<span>수집 대기 중</span>';
-      } finally {
-        isLoading = false;
-        updateKpiCards();
-        applyFilters();
-        updateChart();
-      }
-    }
+            <div data-kind-only="guro"><label class="lbl" for="afType">유형</label>
+              <select id="afType" class="field"><option value="토지">토지</option><option value="단독">단독주택</option><option value="다가구">다가구주택</option></select></div>
+            <div data-kind-only="guro"><label class="lbl" for="afDong">법정동</label><select id="afDong" class="field"></select></div>
+            <div data-kind-only="guro"><label class="lbl" for="afArea">대지면적 ㎡ <span id="afAreaP" class="text-slate-400"></span></label><input id="afArea" type="number" step="0.01" class="field"></div>
+            <div data-kind-only="guro"><label class="lbl" for="afBldg">연면적 ㎡ (선택)</label><input id="afBldg" type="number" step="0.01" class="field"></div>
+            <div data-kind-only="guro"><label class="lbl" for="afYear">건축년도 (선택)</label><input id="afYear" type="number" class="field"></div>
 
-    function generateEstimatedListings() {
-      HELIO_DATA.listings = [];
-      let idCounter = 1;
-      
-      for (const [pyeong, summary] of Object.entries(HELIO_DATA.pyeongSummary)) {
-        const name = summary.name;
-        
-        if (summary.trade.count > 0 || summary.trade.avg > 0) {
-          HELIO_DATA.listings.push({ id: idCounter++, pyeong, type: name, deal: "매매", tag: "저층·급매", askPrice: summary.trade.minAsk, desc: "추정: 1~3층 또는 세안고 갭투자 매물", dong: "임의 배정", floor: "저층" });
-          HELIO_DATA.listings.push({ id: idCounter++, pyeong, type: name, deal: "매매", tag: "실입주", askPrice: summary.trade.avg, desc: "추정: 실입주 가능한 중층 일반 매물", dong: "임의 배정", floor: "중층" });
-          HELIO_DATA.listings.push({ id: idCounter++, pyeong, type: name, deal: "매매", tag: "로얄동", askPrice: summary.trade.maxAsk, desc: "추정: 송파역 인접 또는 조망권 로얄층", dong: "임의 배정", floor: "고층" });
-        }
-        if (summary.jeonse.count > 0 || summary.jeonse.avg > 0) {
-          HELIO_DATA.listings.push({ id: idCounter++, pyeong, type: name, deal: "전세", tag: "급전세", askPrice: summary.jeonse.minAsk, deposit: summary.jeonse.minAsk, rent: 0, desc: "추정: 융자 일부 또는 저층", dong: "임의 배정", floor: "저층" });
-          HELIO_DATA.listings.push({ id: idCounter++, pyeong, type: name, deal: "전세", tag: "일반전세", askPrice: summary.jeonse.avg, deposit: summary.jeonse.avg, rent: 0, desc: "추정: 정상 융자무 일반 매물", dong: "임의 배정", floor: "중층" });
-        }
-      }
-    }
+            <div><label class="lbl" for="afBuy">매입가 (만원, 선택)</label><input id="afBuy" type="number" class="field" placeholder="예: 250000 = 25억"></div>
+            <div><label class="lbl" for="afBuyDate">매입일 (선택)</label><input id="afBuyDate" type="date" class="field"></div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" id="afCancel" hidden class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100">취소</button>
+            <button type="submit" id="afSubmit" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-brand-600 hover:bg-brand-700">추가</button>
+          </div>
+        </form>
 
-    function switchChartMode(mode) {
-      currentChartMode = mode;
-      const btnTJ = document.getElementById('chartModeTradeJeonse');
-      const btnRent = document.getElementById('chartModeRent');
-      const subDesc = document.getElementById('chartSubDesc');
+        <div class="border border-slate-200 rounded-xl p-4 space-y-2">
+          <h4 class="font-bold text-sm">백업 코드</h4>
+          <textarea id="assetCode" rows="3" class="field font-mono text-[11px]" placeholder="다른 기기에서 복사한 코드를 붙여넣고 '불러오기'를 누르세요."></textarea>
+          <div class="flex gap-2 justify-end">
+            <button id="assetCopy" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200"><i class="fa-regular fa-copy mr-1"></i>현재 자산 코드 복사</button>
+            <button id="assetImport" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900"><i class="fa-solid fa-file-import mr-1"></i>불러오기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-      if (mode === 'trade_jeonse') {
-        btnTJ.className = 'px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-sm font-bold transition-all';
-        btnRent.className = 'px-3 py-1.5 rounded-lg text-slate-600 font-bold transition-all flex items-center gap-1.5';
-        subDesc.innerText = '매매와 전세의 갭(Gap) 및 월별 실거래 추이';
-      } else {
-        btnRent.className = 'px-3 py-1.5 rounded-lg bg-white text-amber-700 shadow-sm font-bold transition-all flex items-center gap-1.5';
-        btnTJ.className = 'px-3 py-1.5 rounded-lg text-slate-600 font-bold transition-all';
-        subDesc.innerText = '평균 보증금(막대, 억원) 대비 평균 월 임대료(점선, 만원) 분석';
-      }
-      updateChart();
-    }
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-xl opacity-0 translate-y-4 transition-all pointer-events-none"></div>
 
-    function switchMainType(type) {
-      currentMainType = type;
-      ['quickTabAll', 'quickTabTrade', 'quickTabJeonse', 'quickTabRent'].forEach(id => {
-        document.getElementById(id).className = 'px-3.5 py-1.5 rounded-lg text-slate-600 font-bold bg-slate-100';
-      });
-      const activeMap = { 'ALL': 'quickTabAll', '매매': 'quickTabTrade', '전세': 'quickTabJeonse', '월세': 'quickTabRent' };
-      document.getElementById(activeMap[type]).className = 'px-3.5 py-1.5 rounded-lg bg-white text-brand-700 font-bold shadow-sm';
-      
-      // 월세 탭을 누르면 차트도 자동으로 '월세 보증금 대비' 모드로 전환
-      if (type === '월세') {
-        switchChartMode('rent_deposit');
-      } else if (type === '매매' || type === '전세') {
-        switchChartMode('trade_jeonse');
-      }
-
-      updateKpiCards();
-      applyFilters();
-    }
-
-    function selectPyeong(pyeong) {
-      currentPyeong = pyeong;
-      document.querySelectorAll('.pyeong-btn').forEach(btn => {
-        btn.className = (btn.dataset.pyeong === pyeong) 
-          ? 'pyeong-btn active px-3.5 py-2 rounded-xl bg-slate-900 text-white' 
-          : 'pyeong-btn px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600';
-      });
-      updateKpiCards();
-      applyFilters();
-      updateChart();
-    }
-
-    function switchDataView(view) {
-      currentDataView = view;
-      document.getElementById('tradesTableContainer').classList.toggle('hidden', view !== 'trades');
-      document.getElementById('listingsTableContainer').classList.toggle('hidden', view !== 'listings');
-      
-      const tBtn = document.getElementById('viewTabTrades');
-      const lBtn = document.getElementById('viewTabListings');
-      
-      if(view === 'trades') {
-        tBtn.classList.add('border-brand-600', 'text-brand-700'); tBtn.classList.remove('border-transparent', 'text-slate-500');
-        lBtn.classList.remove('border-brand-600', 'text-brand-700'); lBtn.classList.add('border-transparent', 'text-slate-500');
-      } else {
-        lBtn.classList.add('border-brand-600', 'text-brand-700'); lBtn.classList.remove('border-transparent', 'text-slate-500');
-        tBtn.classList.remove('border-brand-600', 'text-brand-700'); tBtn.classList.add('border-transparent', 'text-slate-500');
-      }
-      applyFilters();
-    }
-
-    function updateKpiCards() {
-      const pKey = currentPyeong === 'ALL' ? '84' : currentPyeong;
-      const summary = HELIO_DATA.pyeongSummary[pKey];
-      if (!summary) return;
-
-      if (currentMainType === '전세') {
-        document.getElementById('kpiCard1Title').innerText = `${pKey}㎡ 최근 전세 실거래`;
-        document.getElementById('heroRecentPrice').innerText = formatMoneyKorean(summary.jeonse.avg);
-        document.getElementById('kpiCard2Title').innerText = `${pKey}㎡ 전세 호가 범위`;
-        document.getElementById('heroMinAskPrice').innerText = formatMoneyKorean(summary.jeonse.minAsk);
-        document.getElementById('heroMaxAskPrice').innerText = formatMoneyKorean(summary.jeonse.maxAsk);
-      } else if (currentMainType === '월세') {
-        document.getElementById('kpiCard1Title').innerText = `${pKey}㎡ 월세 실거래`;
-        document.getElementById('heroRecentPrice').innerText = `보 ${summary.rent.deposit/10000}억 / ${summary.rent.monthly}만`;
-        document.getElementById('kpiCard2Title').innerText = `${pKey}㎡ 월세 범위`;
-        document.getElementById('heroMinAskPrice').innerText = `월 ${summary.rent.minRent}만`;
-        document.getElementById('heroMaxAskPrice').innerText = `월 ${summary.rent.maxRent}만`;
-      } else {
-        document.getElementById('kpiCard1Title').innerText = `${pKey}㎡ 최근 매매 실거래`;
-        document.getElementById('heroRecentPrice').innerText = formatMoneyKorean(summary.trade.avg);
-        document.getElementById('kpiCard2Title').innerText = `${pKey}㎡ 매매 호가 밴드`;
-        document.getElementById('heroMinAskPrice').innerText = formatMoneyKorean(summary.trade.minAsk);
-        document.getElementById('heroMaxAskPrice').innerText = formatMoneyKorean(summary.trade.maxAsk);
-      }
-
-      document.getElementById('heroJeonsePrice').innerText = formatMoneyKorean(summary.jeonse.avg);
-      document.getElementById('heroJeonseRange').innerHTML = `호가: <strong>${formatMoneyKorean(summary.jeonse.minAsk)}~${formatMoneyKorean(summary.jeonse.maxAsk)}</strong>`;
-      document.getElementById('heroJeonseRate').innerText = `전세가율 ${((summary.jeonse.avg / summary.trade.avg) * 100).toFixed(1)}%`;
-      document.getElementById('heroJeonseCountBadge').innerText = `수집 ${summary.jeonse.count}건`;
-      
-      document.getElementById('heroRentPrice').innerText = `보 ${summary.rent.deposit/10000}억 / ${summary.rent.monthly}만`;
-      document.getElementById('heroRentCountBadge').innerText = `수집 ${summary.rent.count}건`;
-    }
-
-    function applyFilters() {
-      const dealType = currentMainType;
-      
-      let filteredTrades = HELIO_DATA.trades.filter(item => {
-        return (currentPyeong === 'ALL' || item.pyeong === currentPyeong) &&
-               (dealType === 'ALL' || item.deal === dealType);
-      });
-      document.getElementById('tradesCountBadge').innerText = filteredTrades.length;
-      
-      const tBody = document.getElementById('tradesTableBody');
-      tBody.innerHTML = filteredTrades.map(item => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-2 px-4">${item.date}</td>
-          <td class="py-2 px-4 font-bold">${item.type}</td>
-          <td class="py-2 px-4"><span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100">${item.deal}</span></td>
-          <td class="py-2 px-4 text-right font-bold text-slate-800">${item.deal === '월세' ? `보 ${item.deposit/10000}억/월 ${item.rent}만` : formatMoneyKorean(item.price)}</td>
-          <td class="py-2 px-4 text-xs">${item.dong} ${item.floor}층</td>
-        </tr>
-      `).join('');
-
-      let filteredListings = HELIO_DATA.listings.filter(item => {
-        return (currentPyeong === 'ALL' || item.pyeong === currentPyeong) &&
-               (dealType === 'ALL' || item.deal === dealType);
-      });
-      document.getElementById('listingsCountBadge').innerText = filteredListings.length;
-
-      const lBody = document.getElementById('listingsTableBody');
-      lBody.innerHTML = filteredListings.map(item => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-2 px-4">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${item.deal==='매매' ? 'bg-brand-50 text-brand-700' : 'bg-emerald-50 text-emerald-700'}">${item.tag}</span>
-          </td>
-          <td class="py-2 px-4 font-bold">${item.type}</td>
-          <td class="py-2 px-4"><span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100">${item.deal}</span></td>
-          <td class="py-2 px-4 text-right font-black ${item.deal==='매매' ? 'text-brand-700' : 'text-emerald-700'}">${formatMoneyKorean(item.askPrice)}</td>
-          <td class="py-2 px-4 text-xs text-slate-500">${item.desc}</td>
-        </tr>
-      `).join('');
-    }
-
-    function updateChart() {
-      if (!HELIO_DATA.trades || HELIO_DATA.trades.length === 0) return;
-
-      const pKey = currentPyeong === 'ALL' ? '84' : currentPyeong;
-      document.getElementById('chartTitlePyeong').innerText = `(${pKey}㎡ 기준)`;
-
-      const monthlyData = {};
-      
-      HELIO_DATA.trades.forEach(t => {
-        if (t.pyeong !== pKey) return;
-        const month = t.date.substring(0, 7);
-        if (!monthlyData[month]) {
-          monthlyData[month] = { 
-            tradeSum: 0, tradeCount: 0, 
-            jeonseSum: 0, jeonseCount: 0, 
-            rentDepositSum: 0, rentMonthlySum: 0, rentCount: 0 
-          };
-        }
-        if (t.deal === '매매') {
-          monthlyData[month].tradeSum += t.price;
-          monthlyData[month].tradeCount++;
-        } else if (t.deal === '전세') {
-          monthlyData[month].jeonseSum += t.price;
-          monthlyData[month].jeonseCount++;
-        } else if (t.deal === '월세') {
-          monthlyData[month].rentDepositSum += (t.deposit || 0);
-          monthlyData[month].rentMonthlySum += (t.rent || 0);
-          monthlyData[month].rentCount++;
-        }
-      });
-
-      const labels = Object.keys(monthlyData).sort();
-      const ctx = document.getElementById('trendChart').getContext('2d');
-      
-      if (trendChartInstance) {
-        trendChartInstance.destroy();
-      }
-
-      // 1. 월세 보증금 대비 분석 차트 (Combo Bar + Line)
-      if (currentChartMode === 'rent_deposit') {
-        const rentDepositData = labels.map(m => monthlyData[m].rentCount > 0 ? (monthlyData[m].rentDepositSum / monthlyData[m].rentCount / 10000).toFixed(2) : null);
-        const rentMonthlyData = labels.map(m => monthlyData[m].rentCount > 0 ? Math.round(monthlyData[m].rentMonthlySum / monthlyData[m].rentCount) : null);
-
-        trendChartInstance = new Chart(ctx, {
-          type: 'bar',
-          data: {
-            labels: labels,
-            datasets: [
-              {
-                type: 'bar',
-                label: '평균 월세 보증금 (억원)',
-                data: rentDepositData,
-                backgroundColor: 'rgba(99, 102, 241, 0.45)',
-                borderColor: '#6366f1',
-                borderWidth: 1.5,
-                borderRadius: 8,
-                barThickness: 28,
-                yAxisID: 'y'
-              },
-              {
-                type: 'line',
-                label: '평균 월 임대료 (만원)',
-                data: rentMonthlyData,
-                borderColor: '#f59e0b',
-                backgroundColor: '#f59e0b',
-                borderWidth: 2.5,
-                borderDash: [3, 3],
-                pointBackgroundColor: '#f59e0b',
-                pointRadius: 5,
-                pointHoverRadius: 7,
-                tension: 0.25,
-                yAxisID: 'y1'
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: { 
-                position: 'top', 
-                labels: { usePointStyle: true, boxWidth: 7, font: { family: 'Pretendard', size: 11, weight: 'bold' } } 
-              },
-              tooltip: {
-                backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                titleFont: { family: 'Pretendard', size: 13 },
-                bodyFont: { family: 'Pretendard', size: 12 },
-                padding: 10,
-                callbacks: {
-                  label: function(context) {
-                    if (context.dataset.yAxisID === 'y1') {
-                      return '평균 월세: ' + (context.parsed.y ? context.parsed.y.toLocaleString() + '만 원' : '거래 없음');
-                    }
-                    return '평균 보증금: ' + (context.parsed.y ? context.parsed.y + '억 원' : '거래 없음');
-                  }
-                }
-              }
-            },
-            scales: {
-              x: { 
-                grid: { display: false }, 
-                ticks: { font: { family: 'Pretendard', size: 11, weight: '500' } } 
-              },
-              y: { 
-                type: 'linear',
-                position: 'left',
-                grid: { color: '#f1f5f9' }, 
-                title: { display: true, text: '보증금 (억원)', font: { family: 'Pretendard', size: 11 } },
-                ticks: { 
-                  font: { family: 'Pretendard', size: 11 }, 
-                  callback: function(v) { return v + '억'; } 
-                } 
-              },
-              y1: {
-                type: 'linear',
-                position: 'right',
-                grid: { drawOnChartArea: false },
-                title: { display: true, text: '월세 (만원)', font: { family: 'Pretendard', size: 11 } },
-                ticks: {
-                  font: { family: 'Pretendard', size: 11 },
-                  color: '#d97706',
-                  callback: function(v) { return v.toLocaleString() + '만'; }
-                }
-              }
-            }
-          }
-        });
-      } 
-      // 2. 매매 & 전세 갭 분석 차트 (Line Chart)
-      else {
-        const tradeData = labels.map(m => monthlyData[m].tradeCount > 0 ? (monthlyData[m].tradeSum / monthlyData[m].tradeCount / 10000).toFixed(2) : null);
-        const jeonseData = labels.map(m => monthlyData[m].jeonseCount > 0 ? (monthlyData[m].jeonseSum / monthlyData[m].jeonseCount / 10000).toFixed(2) : null);
-
-        trendChartInstance = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels: labels,
-            datasets: [
-              {
-                label: '매매 평균가 (억원)',
-                data: tradeData,
-                borderColor: '#2563eb',
-                backgroundColor: 'rgba(37, 99, 235, 0.08)',
-                borderWidth: 2,
-                pointBackgroundColor: '#2563eb',
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                spanGaps: true,
-                tension: 0.3,
-                fill: true,
-                yAxisID: 'y'
-              },
-              {
-                label: '전세 평균가 (억원)',
-                data: jeonseData,
-                borderColor: '#10b981',
-                backgroundColor: 'rgba(16, 185, 129, 0.08)',
-                borderWidth: 2,
-                pointBackgroundColor: '#10b981',
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                spanGaps: true,
-                tension: 0.3,
-                fill: true,
-                yAxisID: 'y'
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 6, font: { family: 'Pretendard', size: 11, weight: 'bold' } } },
-              tooltip: { 
-                backgroundColor: 'rgba(15, 23, 42, 0.9)', 
-                titleFont: { family: 'Pretendard', size: 13 }, 
-                bodyFont: { family: 'Pretendard', size: 12 },
-                padding: 10,
-                callbacks: {
-                  label: function(context) {
-                    return context.dataset.label.replace(' (억원)', '') + ': ' + context.parsed.y + '억';
-                  }
-                }
-              }
-            },
-            scales: {
-              x: { 
-                grid: { display: false }, 
-                ticks: { font: { family: 'Pretendard', size: 11, weight: '500' } } 
-              },
-              y: { 
-                type: 'linear',
-                position: 'left',
-                grid: { color: '#f1f5f9' }, 
-                ticks: { 
-                  font: { family: 'Pretendard', size: 11 }, 
-                  callback: function(value) { return value + '억'; } 
-                } 
-              }
-            }
-          }
-        });
-      }
-    }
-
-    window.onload = loadMolitData;
-  </script>
+  <script src="js/common.js"></script>
+  <script src="js/myassets.js"></script>
+  <script src="js/apt.js"></script>
+  <script src="js/guro.js"></script>
 </body>
 </html>

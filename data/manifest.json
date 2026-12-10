@@ -1,0 +1,50 @@
+{
+ "schemaVersion": 2,
+ "lastRun": "2026-12-10 18:17",
+ "lastRunIso": "2026-12-10T18:17:44+09:00",
+ "lastMode": "migrated",
+ "failures": [],
+ "targets": {
+  "helio": {
+   "kind": "apt",
+   "name": "송파 헬리오시티",
+   "region": "송파구 가락동",
+   "desc": "9,510세대 · 2018년 12월 준공 · 8호선 송파역",
+   "naver": "111515",
+   "path": "apt/helio",
+   "years": [
+    "2026"
+   ],
+   "count": 657,
+   "from": "2026-06",
+   "to": "2026-12"
+  },
+  "kolon": {
+   "kind": "apt",
+   "name": "이촌동 코오롱",
+   "region": "용산구 이촌동",
+   "desc": "834세대 · 1999년 11월 준공 · 4호선·경의중앙선 이촌역",
+   "naver": "1361",
+   "path": "apt/kolon",
+   "years": [
+    "2026"
+   ],
+   "count": 55,
+   "from": "2026-06",
+   "to": "2026-11"
+  },
+  "guro": {
+   "kind": "guro",
+   "name": "구로구 토지·단독/다가구",
+   "region": "서울 구로구",
+   "path": "guro",
+   "years": [
+    "2025",
+    "2026"
+   ],
+   "count": 546,
+   "from": "2025-12",
+   "to": "2026-12"
+  }
+ }
+}
