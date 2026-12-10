@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: '수집 방식 (daily: 최근 6개월 다시 조회 / backfill: 최근 10년 중 빈 달 채우기)'
+        description: '수집 방식 (daily: 최근 6개월 다시 조회 / backfill: 최근 10년 중 빈 달 채우기 / telegram-test: 시험 메시지만 발송)'
         type: choice
-        options: [daily, backfill]
+        options: [daily, backfill, telegram-test]
         default: daily
       max_calls:
         description: '소급 수집 시 이번 실행의 API 호출 상한 (키별, 비우면 제한 없음)'
@@ -52,7 +52,9 @@ jobs:
           VWORLD_API_KEY: ${{ secrets.VWORLD_API_KEY }}
           VWORLD_DOMAIN: ${{ secrets.VWORLD_DOMAIN }}
         run: |
-          if [ "${{ github.event.inputs.mode }}" = "backfill" ]; then
+          if [ "${{ github.event.inputs.mode }}" = "telegram-test" ]; then
+            ARGS="--test-telegram"
+          elif [ "${{ github.event.inputs.mode }}" = "backfill" ]; then
             ARGS="--backfill"
             if [ -n "${{ github.event.inputs.max_calls }}" ]; then ARGS="$ARGS --max-calls ${{ github.event.inputs.max_calls }}"; fi
           else
@@ -62,7 +64,7 @@ jobs:
 
       # 일부 달이 실패해도(종료 코드 1) 성공한 달은 저장한다. 실행 결과는 빨간색으로 남아 GitHub이 메일로 알려 준다.
       - name: 변경된 데이터 커밋
-        if: success() || steps.collect.outcome == 'failure'
+        if: github.event.inputs.mode != 'telegram-test' && (success() || steps.collect.outcome == 'failure')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -321,9 +321,10 @@ def save_json(path: str, obj) -> None:
 TELEGRAM_LIMIT = 3800
 
 
-def send_telegram(token: str, chat_id: str, text: str) -> bool:
+def telegram_send(token: str, chat_id: str, text: str):
+    """발송 결과를 (성공 여부, 실패 이유)로 반환. 이유에는 텔레그램이 돌려준 설명을 담고 토큰은 가린다."""
     if not token or not chat_id:
-        return False
+        return False, "토큰 또는 채팅 ID가 비어 있음"
     data = json.dumps({
         "chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True,
     }).encode("utf-8")
@@ -331,10 +332,22 @@ def send_telegram(token: str, chat_id: str, text: str) -> bool:
                                  headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            return resp.status == 200
+            return resp.status == 200, f"HTTP {resp.status}"
+    except urllib.error.HTTPError as e:
+        try:
+            desc = json.loads(e.read().decode("utf-8", "replace")).get("description", "")
+        except Exception:  # noqa: BLE001
+            desc = ""
+        return False, mask_secret(f"HTTP {e.code} {desc}".strip(), token)
     except Exception as e:  # noqa: BLE001 - 알림 실패가 수집을 막으면 안 됨
-        print(f"  ⚠️ 텔레그램 전송 실패: {mask_secret(str(e), token)}")
-        return False
+        return False, mask_secret(str(e), token)
+
+
+def send_telegram(token: str, chat_id: str, text: str) -> bool:
+    ok, why = telegram_send(token, chat_id, text)
+    if not ok and token and chat_id:
+        print(f"  ⚠️ 텔레그램 전송 실패: {why}")
+    return ok
 
 
 def send_telegram_lines(token: str, chat_id: str, header: str, lines: list) -> int:

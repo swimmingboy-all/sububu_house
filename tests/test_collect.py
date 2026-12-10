@@ -364,5 +364,52 @@ class RunTest(unittest.TestCase):
         self.assertFalse(run2.events)                            # 소급 수집분은 알림 없음
 
 
+class _Resp:
+    status = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class TelegramTest(unittest.TestCase):
+    TOKEN = "123456:SECRETTOKEN"
+
+    def env(self, **kw):
+        base = {"TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": "", "GURO_TELEGRAM_CHAT_ID": ""}
+        base.update(kw)
+        return mock.patch.dict(os.environ, base)
+
+    def test_missing_config(self):
+        logs = []
+        with self.env():
+            self.assertEqual(collect.test_telegram(logs.append), 2)
+
+    def test_sends_to_both_rooms(self):
+        sent = []
+
+        def fake(req, timeout=0):
+            sent.append(json.loads(req.data)["chat_id"])
+            return _Resp()
+        with self.env(TELEGRAM_BOT_TOKEN=self.TOKEN, TELEGRAM_CHAT_ID="111", GURO_TELEGRAM_CHAT_ID="222"), \
+                mock.patch.object(mc.urllib.request, "urlopen", fake):
+            self.assertEqual(collect.test_telegram(lambda *_: None), 0)
+        self.assertEqual(sent, ["111", "222"])
+
+    def test_failure_reason_masks_token(self):
+        def fake(req, timeout=0):
+            body = json.dumps({"ok": False, "description": "Bad Request: chat not found"}).encode()
+            raise mc.urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, __import__("io").BytesIO(body))
+        logs = []
+        with self.env(TELEGRAM_BOT_TOKEN=self.TOKEN, TELEGRAM_CHAT_ID="111"), \
+                mock.patch.object(mc.urllib.request, "urlopen", fake):
+            self.assertEqual(collect.test_telegram(logs.append), 1)
+        out = "\n".join(logs)
+        self.assertIn("chat not found", out)
+        self.assertNotIn("SECRETTOKEN", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

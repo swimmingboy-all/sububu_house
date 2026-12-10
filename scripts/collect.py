@@ -6,6 +6,7 @@
   python scripts/collect.py                 # 일일 수집: 최근 6개월을 다시 조회
   python scripts/collect.py --backfill      # 소급 수집: 최근 10년 중 비어 있는 달을 최신순으로 채움
   python scripts/collect.py --backfill --max-calls 800
+  python scripts/collect.py --test-telegram # 텔레그램 시험 메시지만 보내고 끝냄 (수집 안 함)
 
 환경변수
   OTTER_API_KEY        공공데이터포털 서비스키 (아파트, 건축물대장)
@@ -27,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from molit_common import (  # noqa: E402
     DATA_DIR, SCHEMA_VERSION, ApiError, MolitClient, QuotaExceeded, YearStore,
-    load_state, now_kst, recent_months, save_json, save_state, send_telegram_lines,
+    load_state, now_kst, recent_months, save_json, save_state, send_telegram_lines, telegram_send,
 )
 from targets import APT_TARGETS, GURO_TARGET  # noqa: E402
 import fetch_apt  # noqa: E402
@@ -257,6 +258,38 @@ class Run:
         return 0
 
 
+DASHBOARD_URL = "https://swimmingboy-all.github.io/sububu_house/"
+
+
+def test_telegram(log=print) -> int:
+    """시험 메시지 발송. 0 성공, 1 발송 실패, 2 설정 없음."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    guro_chat = os.environ.get("GURO_TELEGRAM_CHAT_ID", "").strip()
+    log("=== 텔레그램 시험 발송 ===")
+    log(f"  TELEGRAM_BOT_TOKEN: {'있음' if token else '없음'} · TELEGRAM_CHAT_ID: {'있음' if chat else '없음'}"
+        f" · GURO_TELEGRAM_CHAT_ID: {'있음' if guro_chat else '없음(기본 방 사용)'}")
+    if not token or not chat:
+        log("❌ TELEGRAM_BOT_TOKEN과 TELEGRAM_CHAT_ID를 GitHub Secrets에 등록하세요.")
+        return 2
+    stamp = now_kst().strftime("%Y-%m-%d %H:%M")
+    rooms = [("기본 알림 방(아파트·구로)" if not guro_chat or guro_chat == chat else "아파트 알림 방", chat)]
+    if guro_chat and guro_chat != chat:
+        rooms.append(("구로 알림 방", guro_chat))
+    failed = 0
+    for label, cid in rooms:
+        text = (f"✅ <b>실거래 알림 시험 메시지</b>\n{label}에 정상 연결됐습니다.\n"
+                f"보낸 시각: {stamp} KST\n앞으로 신고가·해제·관심 조건 거래가 이 방으로 옵니다.\n{DASHBOARD_URL}")
+        ok, why = telegram_send(token, cid, text)
+        log(f"  {'✅' if ok else '❌'} {label}: {'발송 성공' if ok else '실패 - ' + why}")
+        failed += not ok
+    if failed:
+        log("\n실패 이유가 'Unauthorized'면 봇 토큰이, 'chat not found'면 채팅 ID가 틀렸거나"
+            " 봇에게 먼저 말을 건 적이 없는 경우입니다(텔레그램에서 봇에게 /start 를 보내세요).")
+        return 1
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(description="국토부 실거래 수집")
     p.add_argument("--backfill", action="store_true", help="최근 10년 중 비어 있는 달을 채움")
@@ -265,11 +298,14 @@ def build_parser():
     p.add_argument("--only", choices=["apt", "guro"], help="한쪽만 수집")
     p.add_argument("--no-alert", action="store_true", help="알림을 보내지 않음")
     p.add_argument("--skip-match", action="store_true", help="지번 추정을 건너뜀")
+    p.add_argument("--test-telegram", action="store_true", help="텔레그램 시험 메시지만 보내고 끝냄")
     return p
 
 
 def main():
     args = build_parser().parse_args()
+    if args.test_telegram:
+        sys.exit(test_telegram())
     sys.exit(Run(args).execute())
 
 
