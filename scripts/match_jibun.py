@@ -26,6 +26,12 @@ from targets import GURO_BJDONG, GURO_TARGET
 BLD_TITLE_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
 CACHE_MAX_AGE_DAYS = 30
 MAX_CANDIDATES = 5
+# 건축물대장 API는 numOfRows를 크게 줘도 한 페이지에 100건까지만 돌려준다
+BLD_ROWS = 100
+BLD_MAX_PAGES = 500
+# v1 캐시는 위 제한 때문에 동마다 앞부분만 받은 상태였다. 버전이 다르면 다시 받고 다시 추정한다.
+CACHE_VERSION = 2
+MATCH_VERSION = 2
 
 # 공동주택(아파트·연립·다세대)은 단독·다가구 거래와 무관하므로 캐시에서 뺀다
 EXCLUDE_PURPOSE = ("공동주택", "아파트", "연립", "다세대")
@@ -97,10 +103,10 @@ def match_record(rec: dict, buildings_by_dong: dict) -> dict:
         return {"status": "nodata"}
     cands = find_candidates(rec, blds)
     if len(cands) == 1:
-        return {"status": "unique", "candidates": cands}
+        return {"status": "unique", "candidates": cands, "v": MATCH_VERSION}
     if 2 <= len(cands) <= MAX_CANDIDATES:
-        return {"status": "multi", "candidates": cands}
-    return {"status": "none", "count": len(cands)}
+        return {"status": "multi", "candidates": cands, "v": MATCH_VERSION}
+    return {"status": "none", "count": len(cands), "v": MATCH_VERSION}
 
 
 # ---------------------------------------------------------------------------
@@ -120,12 +126,13 @@ def load_cache(dong: str):
 
 def fetch_buildings(client: MolitClient, dong: str) -> list:
     """법정동 전체 건축물대장 표제부(단독·다가구 등)를 받아 필요한 항목만 남긴다."""
-    out, page, rows = [], 1, 1000
+    out, page, seen = [], 1, 0
     while True:
         items, total = client._call(BLD_TITLE_URL, {
             "sigunguCd": GURO_TARGET["lawd_cd"], "bjdongCd": GURO_BJDONG[dong],
-            "platGbCd": "0", "numOfRows": str(rows), "pageNo": str(page),
+            "platGbCd": "0", "numOfRows": str(BLD_ROWS), "pageNo": str(page),
         })
+        seen += len(items)
         for it in items:
             purpose = get_field(it, "mainPurpsCdNm")
             if any(x in purpose for x in EXCLUDE_PURPOSE):
@@ -139,8 +146,11 @@ def fetch_buildings(client: MolitClient, dong: str) -> list:
                 "purpose": purpose,
                 "road": get_field(it, "newPlatPlc"),
             })
-        if not items or page * rows >= total:
+        # 페이지 크기를 가정하지 않고, 실제로 받은 건수가 totalCount에 이를 때까지 넘긴다
+        if not items or seen >= total:
             break
+        if page >= BLD_MAX_PAGES:
+            raise ApiError(f"건축물대장 {dong}: {BLD_MAX_PAGES}페이지를 넘음 (받은 {seen} / 전체 {total})")
         page += 1
     return out
 
@@ -154,13 +164,13 @@ def refresh_cache(client: MolitClient, dongs: set, log=print) -> dict:
             continue
         cache = load_cache(dong)
         fresh = False
-        if cache:
+        if cache and cache.get("v") == CACHE_VERSION:
             fetched = datetime.date.fromisoformat(cache["fetchedAt"][:10])
             fresh = (today - fetched).days < CACHE_MAX_AGE_DAYS
         if not fresh:
             try:
                 blds = fetch_buildings(client, dong)
-                cache = {"dong": dong, "fetchedAt": today.isoformat(), "buildings": blds}
+                cache = {"v": CACHE_VERSION, "dong": dong, "fetchedAt": today.isoformat(), "buildings": blds}
                 path = _cache_path(dong)
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w", encoding="utf-8") as f:
@@ -170,14 +180,14 @@ def refresh_cache(client: MolitClient, dongs: set, log=print) -> dict:
                 raise
             except ApiError as e:
                 log(f"  ⚠️ 건축물대장 {dong} 조회 실패 (기존 캐시 사용): {e}")
-        if cache:
+        if cache and cache.get("v") == CACHE_VERSION:   # 예전 형식 캐시로는 추정하지 않음(다음 실행에서 재시도)
             result[dong] = cache["buildings"]
     return result
 
 
 def apply_matching(records: list, client: MolitClient, log=print) -> dict:
     """match 필드가 없는 단독·다가구 레코드에 추정 결과를 채운다. 상태별 건수 반환."""
-    todo = [r for r in records if r.get("cat") == "house" and "match" not in r]
+    todo = [r for r in records if r.get("cat") == "house" and (r.get("match") or {}).get("v") != MATCH_VERSION]
     for r in records:
         if r.get("cat") == "land" and "match" not in r:
             r["match"] = {"status": "share" if r.get("share") else "skip"}

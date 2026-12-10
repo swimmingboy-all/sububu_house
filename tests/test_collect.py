@@ -299,6 +299,42 @@ class JibunMatchTest(unittest.TestCase):
         self.assertIsNone(match_jibun.parse_masked("산1**"))
         self.assertEqual(match_jibun.match_record({"cat": "land", "share": True}, {})["status"], "share")
 
+    @staticmethod
+    def bld_pages(total, per_page=100, start=1):
+        """서버가 numOfRows와 무관하게 페이지당 per_page건만 주는 상황"""
+        pages, n = [], start
+        while n < start + total:
+            cnt = min(per_page, start + total - n)
+            pages.append(xml_ok([{"bun": n + i, "ji": "0", "platArea": "165.0" if n + i == 123 else "90.0",
+                                  "totArea": "300.0",
+                                  "useAprDay": "19950101", "mainPurpsCdNm": "단독주택", "newPlatPlc": ""}
+                                 for i in range(cnt)], total=total))
+            n += cnt
+        return pages
+
+    def test_fetch_buildings_reads_all_pages_when_server_caps_rows(self):
+        api = FakeApi({("bld", "10200"): self.bld_pages(250)})
+        blds = match_jibun.fetch_buildings(client_with(api), "구로동")
+        self.assertEqual(len(blds), 250)
+        self.assertEqual(len(api.urls), 3)
+
+    def test_old_cache_and_old_matches_are_redone(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        os.makedirs(os.path.join(tmp, "buildings"))
+        # v1 캐시: 오늘 받았지만 앞부분만 있음 → 버전이 달라 다시 받아야 함
+        with open(os.path.join(tmp, "buildings", "10200.json"), "w", encoding="utf-8") as f:
+            json.dump({"dong": "구로동", "fetchedAt": mc.now_kst().date().isoformat(), "buildings": []}, f)
+        api = FakeApi({("bld", "10200"): self.bld_pages(150)})
+        recs = [self.rec(jibun="12*", area=165.0, bldgArea=300.0,       # 120~129 중 면적이 맞는 건 123번지뿐
+                         match={"status": "none", "count": 0})]
+        with mock.patch.object(match_jibun, "CACHE_DIR", tmp):
+            stats = match_jibun.apply_matching(recs, client_with(api), lambda *_: None)
+            self.assertEqual(stats, {"unique": 1})
+            self.assertEqual(recs[0]["match"]["candidates"][0]["jibun"], "123")
+            self.assertEqual(match_jibun.apply_matching(recs, client_with(api), lambda *_: None), {})  # 이미 최신
+        self.assertEqual(len(api.urls), 2)   # 두 번째 실행은 캐시 재사용
+
 
 # ---------------------------------------------------------------------------
 class RunTest(unittest.TestCase):
