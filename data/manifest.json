@@ -1,8 +1,8 @@
 {
  "schemaVersion": 2,
- "lastRun": "2026-12-10 18:17",
- "lastRunIso": "2026-12-10T18:17:44+09:00",
- "lastMode": "migrated",
+ "lastRun": "2026-12-10 22:31",
+ "lastRunIso": "2026-12-10T22:31:28+09:00",
+ "lastMode": "daily",
  "failures": [],
  "targets": {
   "helio": {
@@ -15,7 +15,7 @@
    "years": [
     "2026"
    ],
-   "count": 657,
+   "count": 815,
    "from": "2026-06",
    "to": "2026-12"
   },
@@ -29,9 +29,9 @@
    "years": [
     "2026"
    ],
-   "count": 55,
+   "count": 59,
    "from": "2026-06",
-   "to": "2026-11"
+   "to": "2026-12"
   },
   "guro": {
    "kind": "guro",
