@@ -1,9 +1,28 @@
 {
  "schemaVersion": 2,
- "lastRun": "2026-12-22 12:03",
- "lastRunIso": "2026-12-22T12:03:30+09:00",
+ "lastRun": "2026-12-23 11:26",
+ "lastRunIso": "2026-12-23T11:26:54+09:00",
  "lastMode": "daily",
- "failures": [],
+ "failures": [
+  "helio 2026-12",
+  "helio 2026-11",
+  "helio 2026-10",
+  "helio 2026-09",
+  "helio 2026-08",
+  "helio 2026-07",
+  "kolon 2026-12",
+  "kolon 2026-11",
+  "kolon 2026-10",
+  "kolon 2026-09",
+  "kolon 2026-08",
+  "kolon 2026-07",
+  "guro 2026-12",
+  "guro 2026-11",
+  "guro 2026-10",
+  "guro 2026-09",
+  "guro 2026-08",
+  "guro 2026-07"
+ ],
  "targets": {
   "helio": {
    "kind": "apt",
